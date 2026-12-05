@@ -52,8 +52,8 @@ namespace Teroll
             //_graphics.PreferredBackBufferHeight = 736;
 
             // IWBTG
-            _graphics.PreferredBackBufferWidth = (int)(Tile.Size * Tilemap.ScreenWidthTiles);
-            _graphics.PreferredBackBufferHeight = (int)(Tile.Size * Tilemap.ScreenHeightTiles);
+            _graphics.PreferredBackBufferWidth = Level.ViewportWidthPx;
+            _graphics.PreferredBackBufferHeight = Level.ViewportHeightPx;
             //Window.AllowUserResizing = true;
 
 
@@ -69,25 +69,25 @@ namespace Teroll
             #region Level
             int[,] screen00 =
             {
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
-                {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0},
+                {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
             };
 
             int[,] screen10 =
@@ -206,15 +206,33 @@ namespace Teroll
                 {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1},
             };
             #endregion
-            testLevel = new Level(3, 2);
+            testLevel = new Level();
 
-            testLevel.Screens[0, 0] = new Screen(new Tilemap(screen00) { DEBUGNAME = "00" });
-            testLevel.Screens[1, 0] = new Screen(new Tilemap(screen10) { DEBUGNAME = "10" });
-            testLevel.Screens[2, 0] = new Screen(new Tilemap(screen20) { DEBUGNAME = "20" });
+            // Position in Tiles (1 Screen = 25x19 Tiles). Der erste Screen ist der Start-Screen.
 
-            testLevel.Screens[0, 1] = new Screen(new Tilemap(screen01) { DEBUGNAME = "01" });
-            testLevel.Screens[1, 1] = new Screen(new Tilemap(screen11) { DEBUGNAME = "11" });
-            testLevel.Screens[2, 1] = new Screen(new Tilemap(screen21) { DEBUGNAME = "21" });
+            // ***************
+            // ***Erklärung***
+            // ***************
+            // Aufbau DEBUG:
+            // [00][10][20]
+            // [01][11][21]
+            //
+            // [00] ist nicht 25 tiles breit, sondern 35 tiles, daher muss [10] nicht um 25 verschoben sondern um 35 verschoben werden. Deswegen muss [20] auch nicht um 25 tiles*2 verschoben werden sondern 25 tiles*2+10.
+            // [01] startet nicht bei 0, sondern bei 10. Würde [01] bei 0 starten so wäre ein Übergang von [01] nach [11] nicht möglich, da dort ein 10 tiles großes Loch wäre ohne Inhalt eines Screens.
+
+            testLevel.AddScreen(new Tilemap(screen00) { DEBUGNAME = "00" }, 0, 0);
+            testLevel.AddScreen(new Tilemap(screen10) { DEBUGNAME = "10" }, 35, 0);
+            testLevel.AddScreen(new Tilemap(screen20) { DEBUGNAME = "20" }, 60, 0);
+
+            testLevel.AddScreen(new Tilemap(screen01) { DEBUGNAME = "01" }, 10, 19);
+            testLevel.AddScreen(new Tilemap(screen11) { DEBUGNAME = "11" }, 35, 19);
+            testLevel.AddScreen(new Tilemap(screen21) { DEBUGNAME = "21" }, 60, 19);
+
+            // Beispiel für einen größeren Screen (50x19) rechts neben screen20 (linke Seite offen, rechts eine Wand):
+            // int[,] wide = new int[19, 50];
+            // for (int x = 0; x < 50; x++) wide[18, x] = 1;   // Boden
+            // for (int y = 0; y < 19; y++) wide[y, 49] = 1;   // rechte Wand
+            // testLevel.AddScreen(new Tilemap(wide) { DEBUGNAME = "30" }, 75, 0);
 
 
 
@@ -328,7 +346,7 @@ namespace Teroll
             //Derbug.SetText(currentFPS.ToString());
             Derbug.Draw();
 #endif
-            
+
 
             _spriteBatch.End();
 

@@ -4,41 +4,49 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Teroll.Entitys;
+using Teroll.Tiles;
 
 namespace Teroll.Worlds
 {
     public class Level
     {
-        public Screen[,] Screens;
+        // Größe des sichtbaren Bereichs (Fenster). Entspricht der Mindestgröße eines Screens.
+        public const int ViewportWidthPx = Tilemap.MinWidthTiles * Tile.Size;
+        public const int ViewportHeightPx = Tilemap.MinHeightTiles * Tile.Size;
 
-        public int ScreensX;
-        public int ScreensY;
-
-        public const int ScreenWidthPx = Teroll.Tiles.Tilemap.ScreenWidthTiles* Teroll.Tiles.Tile.Size;
-        public const int ScreenHeightPx = Teroll.Tiles.Tilemap.ScreenHeightTiles * Teroll.Tiles.Tile.Size;
-
-        public int CurrentScreenX = 0;
-        public int CurrentScreenY = 0;
+        public readonly List<Screen> Screens = new List<Screen>();
+        public Screen ActiveScreen { get; private set; }
 
         public List<Entity> GlobalEntities = new List<Entity>();
 
-        public Level(int screensX, int screensY)
+        private Vector2 _cameraPosition = Vector2.Zero;
+        public Vector2 CameraPosition => _cameraPosition;
+
+        /// <summary>
+        /// Fügt einen Screen an der Position (tileX, tileY) hinzu. Die Position ist in Tiles angegeben,
+        /// gemessen von der oberen linken Ecke der Welt. Der erste hinzugefügte Screen ist der aktive.
+        /// </summary>
+        public Screen AddScreen(Tilemap map, int tileX, int tileY)
         {
-            ScreensX = screensX;
-            ScreensY = screensY;
+            var screen = new Screen(map, new Vector2(tileX * Tile.Size, tileY * Tile.Size));
 
-            Screens = new Screen[screensX, screensY];
+            foreach (var other in Screens)
+            {
+                if (other.WorldBounds.Intersects(screen.WorldBounds))
+                    throw new InvalidOperationException(
+                        $"Screen '{map.DEBUGNAME}' überlappt sich mit Screen '{other.Tilemap.DEBUGNAME}'.");
+            }
+
+            Screens.Add(screen);
+
+            if (ActiveScreen == null)
+            {
+                ActiveScreen = screen;
+                _cameraPosition = screen.WorldPosition;
+            }
+
+            return screen;
         }
-
-        public Vector2 CameraPosition =>
-            new Vector2(
-                CurrentScreenX * ScreenWidthPx,
-                CurrentScreenY * ScreenHeightPx
-            );
-
-
-        public Screen ActiveScreen =>
-            Screens[CurrentScreenX, CurrentScreenY];
 
         public void Update(GameTime gameTime)
         {
@@ -49,100 +57,105 @@ namespace Teroll.Worlds
                 obj.Update(gameTime, this);
 
             TryScreenTransition(Game1.Get.Player);
+            UpdateCamera(Game1.Get.Player);
         }
-
 
         public void Draw(SpriteBatch spriteBatch, Texture2D tileTexture)
         {
-            for (int sy = 0; sy < ScreensY; sy++)
-            {
-                for (int sx = 0; sx < ScreensX; sx++)
-                {
-                    Screen screen = Screens[sx, sy];
-                    if (screen == null) continue;
+            // Nur der aktive Screen wird gezeichnet. Die Kamera bleibt in seinem Bereich,
+            // dadurch ist nie ein Teil eines Nachbar-Screens zu sehen.
+            ActiveScreen.Tilemap.Draw(spriteBatch, ActiveScreen.WorldPosition, tileTexture);
 
-                    Vector2 offset = new Vector2(
-                        sx * ScreenWidthPx,
-                        sy * ScreenHeightPx
-                    );
-
-                    screen.Tilemap.Draw(spriteBatch, offset, tileTexture);
-
-                    foreach (var e in screen.LocalEntities)
-                        e.Draw(spriteBatch);
-                }
-            }
+            foreach (var e in ActiveScreen.LocalEntities)
+                e.Draw(spriteBatch);
 
             foreach (var e in GlobalEntities)
                 e.Draw(spriteBatch);
 
             foreach (var obj in ActiveScreen.Objects)
                 obj.Draw(spriteBatch);
-
         }
 
+        // ---------------------------------------------------------
+        //  KAMERA: folgt dem Spieler, bleibt aber im aktiven Screen
+        // ---------------------------------------------------------
+        private void UpdateCamera(Player player)
+        {
+            Rectangle bounds = ActiveScreen.WorldBounds;
+            Point center = player.Collider.Center;
+
+            // Screens sind nie kleiner als der Viewport, daher ist min <= max.
+            float x = MathHelper.Clamp(
+                center.X - ViewportWidthPx / 2f,
+                bounds.Left,
+                bounds.Right - ViewportWidthPx);
+
+            float y = MathHelper.Clamp(
+                center.Y - ViewportHeightPx / 2f,
+                bounds.Top,
+                bounds.Bottom - ViewportHeightPx);
+
+            // Auf ganze Pixel runden, sonst flimmert die Pixelgrafik.
+            _cameraPosition = new Vector2(
+                (float)Math.Round(x),
+                (float)Math.Round(y));
+        }
+
+        // ---------------------------------------------------------
+        //  SCREEN-WECHSEL (Weltkoordinaten, keine Neupositionierung nötig)
+        // ---------------------------------------------------------
         public void TryScreenTransition(Player player)
         {
-            float relativeX = player.Position.X - (CurrentScreenX * ScreenWidthPx);
-            float relativeY = player.Position.Y - (CurrentScreenY * ScreenHeightPx);
+            // --- Horizontal ---
+            Rectangle bounds = ActiveScreen.WorldBounds;
+            Point center = player.Collider.Center;
+            int probeY = Math.Clamp(center.Y, bounds.Top, bounds.Bottom - 1);
 
-            // --- Rechts raus ---
-            if (relativeX > ScreenWidthPx)
+            if (center.X >= bounds.Right)
             {
-                if (CurrentScreenX + 1 < ScreensX)
-                {
-                    CurrentScreenX++;
-                    player.Position.X = CurrentScreenX * ScreenWidthPx + 1;
-                }
-                else
-                {
-                    player.Position.X = CurrentScreenX * ScreenWidthPx + ScreenWidthPx - 1;
-                }
+                // Rechts raus
+                if (!SwitchToScreenAt(new Point(bounds.Right, probeY)))
+                    player.Position.X = bounds.Right - player.Collider.Width;
+            }
+            else if (center.X < bounds.Left)
+            {
+                // Links raus
+                if (!SwitchToScreenAt(new Point(bounds.Left - 1, probeY)))
+                    player.Position.X = bounds.Left;
             }
 
-            // --- Links raus ---
-            if (relativeX < 0)
-            {
-                if (CurrentScreenX - 1 >= 0)
-                {
-                    CurrentScreenX--;
-                    player.Position.X = (CurrentScreenX + 1) * ScreenWidthPx - player.Collider.Width - 1;
-                }
-                else
-                {
-                    player.Position.X = CurrentScreenX * ScreenWidthPx + 1;
-                }
-            }
+            // --- Vertikal (Bereich und Mitte neu bestimmen, falls oben gewechselt wurde) ---
+            bounds = ActiveScreen.WorldBounds;
+            center = player.Collider.Center;
+            int probeX = Math.Clamp(center.X, bounds.Left, bounds.Right - 1);
 
-            // --- Unten raus ---
-            if (relativeY > ScreenHeightPx)
+            if (center.Y >= bounds.Bottom)
             {
-                if (CurrentScreenY + 1 < ScreensY)
-                {
-                    CurrentScreenY++;
-                    player.Position.Y = CurrentScreenY * ScreenHeightPx + 1;
-                }
-                else
-                {
-                    player.Position.Y = CurrentScreenY * ScreenHeightPx + ScreenHeightPx - 1;
-                }
+                // Unten raus
+                if (!SwitchToScreenAt(new Point(probeX, bounds.Bottom)))
+                    player.Position.Y = bounds.Bottom - player.Collider.Height;
             }
-
-            // --- Oben raus ---
-            if (relativeY < 0)
+            else if (center.Y < bounds.Top)
             {
-                if (CurrentScreenY - 1 >= 0)
-                {
-                    CurrentScreenY--;
-                    player.Position.Y = (CurrentScreenY + 1) * ScreenHeightPx - player.Collider.Height - 1;
-                }
-                else
-                {
-                    player.Position.Y = CurrentScreenY * ScreenHeightPx + 1;
-                }
+                // Oben raus
+                if (!SwitchToScreenAt(new Point(probeX, bounds.Top - 1)))
+                    player.Position.Y = bounds.Top;
             }
         }
 
-    }
+        /// <summary>Macht den Screen aktiv, der den Punkt enthält. Gibt false zurück, wenn dort keiner liegt.</summary>
+        private bool SwitchToScreenAt(Point worldPoint)
+        {
+            foreach (var screen in Screens)
+            {
+                if (screen != ActiveScreen && screen.WorldBounds.Contains(worldPoint))
+                {
+                    ActiveScreen = screen;
+                    return true;
+                }
+            }
 
+            return false;
+        }
+    }
 }

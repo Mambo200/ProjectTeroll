@@ -54,10 +54,7 @@ namespace Teroll
 
             Tilemap map = level.ActiveScreen.Tilemap;
 
-            Vector2 screenOffset = new Vector2(
-                level.CurrentScreenX * Level.ScreenWidthPx,
-                level.CurrentScreenY * Level.ScreenHeightPx
-            );
+            Vector2 screenOffset = level.ActiveScreen.WorldPosition;
 
             UpdateInternal(gameTime, map, screenOffset);
         }
