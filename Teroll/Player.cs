@@ -2,7 +2,9 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Runtime.Remoting;
 using Teroll.Entitys;
+using Teroll.Objects;
 using Teroll.Tiles;
 using Teroll.Worlds;
 
@@ -23,15 +25,19 @@ namespace Teroll
 
         private bool _jumpPressedLastFrame = false;
 
+        private Vector2 _previousPosition;
+
         private float _moveSpeed = 200f;
         private float _slowSpeed = 100f;
         private float _gravity = 900f;
         private float _maxYVelocity = 500f;
         private float _jumpStrength = -350f;
+        public int snapDistance = 3;
 
+        private bool _isOnPlatform = false;
         private bool _isOnGround = false;
         private int _jumpsLeft = 2;
-        public int maxJumpsAvailable = 2;
+        public int maxJumpsAvailable = 5;
 
         public Player(Texture2D texture, Vector2 startPos)
         {
@@ -44,6 +50,8 @@ namespace Teroll
         // ---------------------------------------------------------
         public override void Update(GameTime gameTime, Level level)
         {
+            _previousPosition = Position;
+
             Tilemap map = level.ActiveScreen.Tilemap;
 
             Vector2 screenOffset = new Vector2(
@@ -115,10 +123,16 @@ namespace Teroll
                 _velocity.X = 0;
             }
 
+            // Horizontal: GameObjects (nur Achse X, nur nach der X-Bewegung)
+            ResolveObjectsHorizontal(Game1.Get.testLevel);
+
             // ---------------------------------------------------------
             // 2) Vertical Movement
             // ---------------------------------------------------------
             Position.Y += _velocity.Y * dt;
+
+            _isOnGround = false;        // WICHTIG: Reset hier
+            _isOnPlatform = false;      // WICHTIG: Reset hier
 
             var tileY = GetCollidingTileLocal(map, screenOffset);
             if (tileY != null)
@@ -126,8 +140,7 @@ namespace Teroll
                 if (_velocity.Y > 0)
                 {
                     Position.Y = tileY.Collider.Top + screenOffset.Y - Collider.Height;
-                    _isOnGround = true;
-                    _jumpsLeft = maxJumpsAvailable;
+                    HitGround();
                 }
                 else if (_velocity.Y < 0)
                 {
@@ -138,8 +151,7 @@ namespace Teroll
             }
             else
             {
-                const int snapDistance = 3;
-
+                // SnapDistance für Tiles
                 Rectangle probe = Collider;
                 probe.Y += snapDistance;
 
@@ -148,22 +160,19 @@ namespace Teroll
                 if (snapTile != null && _velocity.Y >= 0)
                 {
                     Position.Y = snapTile.Collider.Top + screenOffset.Y - Collider.Height;
-                    _isOnGround = true;
-                    _velocity.Y = 0;
-                    _jumpsLeft = maxJumpsAvailable;
-                }
-                else
-                {
-                    if (_isOnGround)
-                        _jumpsLeft--;
-                    _isOnGround = false;
+                    HitGround();
                 }
             }
 
             // ---------------------------------------------------------
-            // 3) Gravity
+            // 3) Vertical: GameObjects (nur Achse Y, nur nach der Y-Bewegung)
             // ---------------------------------------------------------
-            if (!_isOnGround)
+            ResolveObjectsVertical(Game1.Get.testLevel);
+
+            // ---------------------------------------------------------
+            // 4) Gravity
+            // ---------------------------------------------------------
+            if (!_isOnGround && !_isOnPlatform)
             {
                 _velocity.Y += _gravity * dt;
                 _velocity.Y = Math.Min(_velocity.Y, _maxYVelocity);
@@ -172,6 +181,8 @@ namespace Teroll
             {
                 _velocity.Y = 0;
             }
+
+            Derbug.SetText(_jumpsLeft.ToString());
         }
 
         // ---------------------------------------------------------
@@ -198,9 +209,126 @@ namespace Teroll
             return null;
         }
 
+        // ---------------------------------------------------------
+        //  OBJEKT-KOLLISION, pro Achse getrennt
+        // ---------------------------------------------------------
+        private void ResolveObjectsHorizontal(Level level)
+        {
+            if (_velocity.X == 0)
+                return;
+
+            foreach (var obj in level.ActiveScreen.Objects)
+            {
+                if (!Collider.Intersects(obj.Collider))
+                    continue;
+
+                if (_velocity.X > 0 && CanHitLeft(obj))
+                {
+                    Position.X = obj.Collider.Left - Collider.Width;
+                    _velocity.X = 0;
+                }
+                else if (_velocity.X < 0 && CanHitRight(obj))
+                {
+                    Position.X = obj.Collider.Right;
+                    _velocity.X = 0;
+                }
+            }
+        }
+
+        private void ResolveObjectsVertical(Level level)
+        {
+            bool collided = false;
+
+            foreach (var obj in level.ActiveScreen.Objects)
+            {
+                if (!Collider.Intersects(obj.Collider))
+                    continue;
+
+                if (_velocity.Y > 0 && CanHitTop(obj))
+                {
+                    Position.Y = obj.Collider.Top - Collider.Height;
+                    HitGround();
+                    collided = true;
+                }
+                else if (_velocity.Y < 0 && CanHitBottom(obj))
+                {
+                    Position.Y = obj.Collider.Bottom;
+                    _velocity.Y = 0;
+                    collided = true;
+                }
+            }
+
+            if (collided || _velocity.Y < 0)
+                return;
+
+            // SnapDistance: kleine Lücke nach unten überbrücken (Blöcke + Plattformen)
+            Rectangle probe = Collider;
+            probe.Y += snapDistance;
+
+            foreach (var obj in level.ActiveScreen.Objects)
+            {
+                if (!probe.Intersects(obj.Collider) || !CanHitTop(obj))
+                    continue;
+
+                Position.Y = obj.Collider.Top - Collider.Height;
+                HitGround();
+
+                if (obj is MovingPlatform mp)
+                {
+                    _isOnPlatform = true;
+                    Position.X += mp.Position.X - mp.PreviousPosition.X;
+                }
+                break;
+            }
+        }
+
+        private GameObject GetCollidingObject(Level level)
+        {
+            foreach (var obj in level.ActiveScreen.Objects)
+            {
+                if (Collider.Intersects(obj.Collider))
+                    return obj;
+            }
+
+            return null;
+        }
+        private GameObject GetCollidingObject(Level level, Rectangle rect)
+        {
+            foreach (var obj in level.ActiveScreen.Objects)
+            {
+                if (rect.Intersects(obj.Collider))
+                    return obj;
+            }
+
+            return null;
+        }
+
+        public void HitGround()
+        {
+            _isOnGround = true;
+            _velocity.Y = 0;
+            _jumpsLeft = maxJumpsAvailable;
+        }
+
         public override void Draw(SpriteBatch spriteBatch)
         {
             spriteBatch.Draw(_texture, Position, null, Color.White, 0f, Vector2.Zero, new Vector2(.5f, 1), SpriteEffects.None, 0);
+        }
+
+        private bool CanLandOn(GameObject obj)
+        {
+            if (!obj.CollisionSides.HasFlag(CollisionSide.Top))
+                return false;
+
+            Rectangle previousCollider =
+                new Rectangle(
+                    (int)_previousPosition.X,
+                    (int)_previousPosition.Y,
+                    Collider.Width,
+                    Collider.Height);
+
+            return previousCollider.Bottom <= obj.Collider.Top
+                   && _velocity.Y >= 0;
         }
     }
 }
