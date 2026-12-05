@@ -11,11 +11,17 @@ namespace Teroll.Tiles
     {
         public string DEBUGNAME;
         public Tile[,] Tiles;
-        public const int ScreenWidthTiles = 25;
-        public const int ScreenHeightTiles = 19;
+
+        // Mindestgröße eines Screens in Tiles. Entspricht der Größe des Fensters (Viewport).
+        // Screens dürfen größer sein (z. B. 50x19, 25x30, 50x30), aber nie kleiner.
+        public const int MinWidthTiles = 25;
+        public const int MinHeightTiles = 19;
 
         public int Height { get; private set; }
         public int Width { get; private set; }
+
+        public int WidthPx => Width * Tile.Size;
+        public int HeightPx => Height * Tile.Size;
 
         public Tilemap(int[,] data)
         {
@@ -53,7 +59,7 @@ namespace Teroll.Tiles
                 }
             }
         }
-        
+
 
         public IEnumerable<Tile> GetNearbyTiles(Rectangle area)
         {
