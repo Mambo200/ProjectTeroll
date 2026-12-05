@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Teroll.Entitys;
+using Teroll.Objects;
 using Teroll.Tiles;
 
 namespace Teroll.Worlds
@@ -55,6 +56,9 @@ namespace Teroll.Worlds
 
             foreach (var obj in ActiveScreen.Objects)
                 obj.Update(gameTime, this);
+
+            // Objekte entfernen, die sich selbst dafür markiert haben (z. B. verbrauchte Schüsse)
+            ActiveScreen.Objects.RemoveAll(o => o.MarkedForRemoval);
 
             TryScreenTransition(Game1.Get.Player);
             UpdateCamera(Game1.Get.Player);
@@ -150,6 +154,9 @@ namespace Teroll.Worlds
             {
                 if (screen != ActiveScreen && screen.WorldBounds.Contains(worldPoint))
                 {
+                    // Schüsse verschwinden beim Screen-Wechsel
+                    ActiveScreen.Objects.RemoveAll(o => o is Projectile || o.MarkedForRemoval);
+
                     ActiveScreen = screen;
                     return true;
                 }
