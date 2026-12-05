@@ -2,6 +2,7 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Collections.Generic;
 using System.Runtime.Remoting;
 using Teroll.Entitys;
 using Teroll.Objects;
@@ -24,6 +25,15 @@ namespace Teroll
         private Vector2 _velocity;
 
         private bool _jumpPressedLastFrame = false;
+
+        // Schießen
+        public Keys ShootKey = Keys.C;
+        public int maxProjectiles = 5;          // maximal gleichzeitig aktive Schüsse
+        public float shootInterval = 0.25f;     // Mindestzeit zwischen zwei Schüssen (Sekunden)
+        private float _shootCooldown = 0f;
+        private bool _shootPressedLastFrame = false;
+        private readonly List<Projectile> _shots = new List<Projectile>();
+        private int _facing = 1;                // 1 = schaut nach rechts, -1 = nach links
 
         private Vector2 _previousPosition;
 
@@ -56,13 +66,13 @@ namespace Teroll
 
             Vector2 screenOffset = level.ActiveScreen.WorldPosition;
 
-            UpdateInternal(gameTime, map, screenOffset);
+            UpdateInternal(gameTime, map, screenOffset, level);
         }
 
         // ---------------------------------------------------------
         //  INTERNES UPDATE (Tilemap + Offset)
         // ---------------------------------------------------------
-        private void UpdateInternal(GameTime gameTime, Tilemap map, Vector2 screenOffset)
+        private void UpdateInternal(GameTime gameTime, Tilemap map, Vector2 screenOffset, Level level)
         {
             float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
             var k = Keyboard.GetState();
@@ -73,9 +83,15 @@ namespace Teroll
             float speed = k.IsKeyDown(Keys.LeftShift) ? _slowSpeed : _moveSpeed;
 
             if (k.IsKeyDown(Keys.Left))
+            {
                 _velocity.X = -speed;
+                _facing = -1;
+            }
             else if (k.IsKeyDown(Keys.Right))
+            {
                 _velocity.X = speed;
+                _facing = 1;
+            }
             else
                 _velocity.X = 0;
 
@@ -103,6 +119,16 @@ namespace Teroll
                 _velocity.Y += 20f;
 
             _jumpPressedLastFrame = jumpPressed;
+
+            // ---------------------------------------------------------
+            // Shoot Input (ein Schuss pro Tastendruck)
+            // ---------------------------------------------------------
+            _shootCooldown = Math.Max(0f, _shootCooldown - dt);
+
+            bool shootPressed = k.IsKeyDown(ShootKey);
+            if (shootPressed && !_shootPressedLastFrame)
+                TryShoot(level);
+            _shootPressedLastFrame = shootPressed;
 
             // ---------------------------------------------------------
             // 1) Horizontal Movement
@@ -300,6 +326,31 @@ namespace Teroll
             return null;
         }
 
+        // ---------------------------------------------------------
+        //  SCHIESSEN
+        // ---------------------------------------------------------
+        private void TryShoot(Level level)
+        {
+            if (_shootCooldown > 0f)
+                return;
+
+            // Verbrauchte oder beim Screen-Wechsel entfernte Schüsse aus der Zählung nehmen
+            _shots.RemoveAll(s => s.MarkedForRemoval);
+
+            if (_shots.Count >= maxProjectiles)
+                return;
+
+            Rectangle c = Collider;
+            float x = _facing > 0 ? c.Right : c.Left - Projectile.Width;
+            float y = c.Center.Y - Projectile.Height / 2f;
+
+            var shot = new Projectile(new Vector2(x, y), _facing);
+            level.ActiveScreen.Objects.Add(shot);
+            _shots.Add(shot);
+
+            _shootCooldown = shootInterval;
+        }
+
         public void HitGround()
         {
             _isOnGround = true;
@@ -309,7 +360,8 @@ namespace Teroll
 
         public override void Draw(SpriteBatch spriteBatch)
         {
-            spriteBatch.Draw(_texture, Position, null, Color.White, 0f, Vector2.Zero, new Vector2(.5f, 1), SpriteEffects.None, 0);
+            spriteBatch.Draw(_texture, Position, null, Color.White, 0f, Vector2.Zero, new Vector2(.5f, 1),
+                _facing < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0);
         }
 
         private bool CanLandOn(GameObject obj)
