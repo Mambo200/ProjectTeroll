@@ -86,7 +86,7 @@ namespace Teroll.Objects
             }
 
             // Objekte (Blöcke, Plattformen, später Gegner)
-            foreach (var obj in screen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (obj == this || obj.MarkedForRemoval || !obj.CollidesWithProjectiles)
                     continue;
