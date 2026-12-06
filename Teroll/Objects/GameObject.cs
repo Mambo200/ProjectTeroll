@@ -34,6 +34,47 @@ namespace Teroll.Objects
         /// </summary>
         public virtual void OnHitByProjectile(Projectile projectile) { }
 
+        /// <summary>Wann das Objekt aktiv ist (siehe ActivationMode). Standard: nur solange sein Screen aktiv ist.</summary>
+        public ActivationMode Activation = ActivationMode.WhileScreenActive;
+
+        /// <summary>
+        /// Für ActivateOnScreenEnter: wurde das Objekt durch Betreten seines Screens aktiviert?
+        /// Wird vom Level verwaltet.
+        /// </summary>
+        public bool Triggered = false;
+
+        /// <summary>
+        /// Weich zerstört (z. B. ein getroffener Gegner): Das Objekt wird nicht mehr aktualisiert, gezeichnet
+        /// oder geprüft, bleibt aber im Screen und kommt nach einem Reset zurück. Im Gegensatz zu
+        /// MarkedForRemoval, das das Objekt endgültig löscht.
+        /// </summary>
+        public bool IsDestroyed = false;
+
+        private Vector2 _startPosition;
+        private bool _startCaptured = false;
+
+        /// <summary>Merkt sich die aktuelle Position als Ausgangsposition (nur beim ersten Aufruf).</summary>
+        public void CaptureStart()
+        {
+            if (_startCaptured)
+                return;
+
+            _startPosition = Position;
+            _startCaptured = true;
+        }
+
+        /// <summary>
+        /// Setzt das Objekt in den Ausgangszustand zurück. Unterklassen mit eigenem Zustand
+        /// (Timer, Phasen, Lebenspunkte ...) überschreiben die Methode und rufen base.Reset() auf.
+        /// </summary>
+        public virtual void Reset()
+        {
+            CaptureStart();
+            Position = _startPosition;
+            IsDestroyed = false;
+            Triggered = false;
+        }
+
         public virtual void Update(GameTime gameTime, Level level) { }
         public virtual void Draw(SpriteBatch spriteBatch) { }
     }

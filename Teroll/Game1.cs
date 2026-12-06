@@ -58,9 +58,7 @@ namespace Teroll
 
 
             _graphics.SynchronizeWithVerticalRetrace = true;
-            _graphics.ApplyChanges();
-
-            /* <-- 25 -->
+            _graphics.ApplyChanges();            /* <-- 25 -->
              *\ /\
              *  ||
              *  19
@@ -238,7 +236,7 @@ namespace Teroll
 
 
             int[,] level =
-            {
+                        {
                 { 1, 1,1, 1,1, 1,1, 1,0, 1,1, 1,0, 0,0, 1,1, 1,1, 1,1, 1,1, 1,1 },
                 { 1, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,1 },
                 { 1, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,0, 0,1 },
@@ -272,6 +270,7 @@ namespace Teroll
             // TODO: use this.Content to load your game content here
             _playerTexture = Content.Load<Texture2D>("Player\\Player");
             Player = new Player(_playerTexture, new Vector2(100, 100));
+            testLevel.SetSpawn(testLevel.ActiveScreen, Player.Position);
 
             _testTile = Content.Load<Texture2D>("Tiles\\slice03_03");
 
@@ -285,6 +284,10 @@ namespace Teroll
             //block.CollisionSides = CollisionSide.Left | CollisionSide.Right | CollisionSide.Bottom | CollisionSide.Top;
             block.CollisionSides = CollisionSide.All;
             testLevel.ActiveScreen.Objects.Add(block);
+
+            // Test: 4 Spikes (je 16x16 Pixel) auf dem Boden von Screen 00
+            testLevel.ActiveScreen.Objects.AddRange(
+                Spike.CreateRow(new Vector2(500, 500), 4, SpikeDirection.Up, 64, 64));
             //testLevel.ActiveScreen.Tilemap.Tiles[10,5] =  new SolidTile(300,300);
 
         }

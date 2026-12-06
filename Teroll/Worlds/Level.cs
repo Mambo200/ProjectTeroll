@@ -23,6 +23,12 @@ namespace Teroll.Worlds
         private Vector2 _cameraPosition = Vector2.Zero;
         public Vector2 CameraPosition => _cameraPosition;
 
+        // Wo der Spieler nach dem Tod geladen wird (später: letzter Checkpoint)
+        public Screen SpawnScreen { get; private set; }
+        public Vector2 SpawnPosition { get; private set; }
+
+        private bool _started = false;
+
         /// <summary>
         /// Fügt einen Screen an der Position (tileX, tileY) hinzu. Die Position ist in Tiles angegeben,
         /// gemessen von der oberen linken Ecke der Welt. Der erste hinzugefügte Screen ist der aktive.
@@ -49,24 +55,162 @@ namespace Teroll.Worlds
             return screen;
         }
 
+        /// <summary>Legt fest, wo der Spieler nach dem Tod geladen wird (Weltkoordinaten, obere linke Ecke).</summary>
+        public void SetSpawn(Screen screen, Vector2 worldPosition)
+        {
+            SpawnScreen = screen;
+            SpawnPosition = worldPosition;
+        }
+
+        // ---------------------------------------------------------
+        //  AKTIVE OBJEKTE (siehe ActivationMode)
+        // ---------------------------------------------------------
+
+        /// <summary>
+        /// Alle Objekte, die gerade laufen: Objekte des aktiven Screens, bereits aktivierte
+        /// ActivateOnScreenEnter-Objekte und AlwaysActive-Objekte aus allen Screens.
+        /// </summary>
+        public IEnumerable<GameObject> RunningObjects()
+        {
+            foreach (var screen in Screens)
+            {
+                bool screenActive = screen == ActiveScreen;
+
+                foreach (var obj in screen.Objects)
+                {
+                    if (obj.IsDestroyed || obj.MarkedForRemoval)
+                        continue;
+
+                    bool running;
+                    switch (obj.Activation)
+                    {
+                        case ActivationMode.AlwaysActive:
+                            running = true;
+                            break;
+                        case ActivationMode.ActivateOnScreenEnter:
+                            running = screenActive || obj.Triggered;
+                            break;
+                        default:
+                            running = screenActive;
+                            break;
+                    }
+
+                    if (running)
+                        yield return obj;
+                }
+            }
+        }
+
+        /// <summary>Wird aufgerufen, wenn ein Screen aktiv wird.</summary>
+        private void EnterScreen(Screen screen)
+        {
+            foreach (var obj in screen.Objects)
+            {
+                if (obj.Activation == ActivationMode.WhileScreenActive)
+                {
+                    // Raum wird bei jedem Betreten frisch aufgebaut
+                    obj.Reset();
+                }
+                else if (obj.Activation == ActivationMode.ActivateOnScreenEnter && !obj.Triggered)
+                {
+                    obj.Reset();
+                    obj.Triggered = true;
+                }
+            }
+        }
+
+        /// <summary>Setzt alle Objekte in allen Screens in den Ausgangszustand zurück.</summary>
+        private void ResetAllObjects()
+        {
+            foreach (var screen in Screens)
+            {
+                // Schüsse und andere endgültig entfernte Objekte löschen
+                screen.Objects.RemoveAll(o => o is Projectile || o.MarkedForRemoval);
+
+                foreach (var obj in screen.Objects)
+                    obj.Reset();
+            }
+        }
+
+        // ---------------------------------------------------------
+        //  RESPAWN
+        // ---------------------------------------------------------
+        public void Respawn(Player player)
+        {
+            ResetAllObjects();
+
+            ActiveScreen = SpawnScreen ?? ActiveScreen;
+            player.Respawn(SpawnPosition);
+
+            EnterScreen(ActiveScreen);
+            UpdateCamera(player);
+        }
+
+        // ---------------------------------------------------------
+        //  UPDATE / DRAW
+        // ---------------------------------------------------------
+        private void Start()
+        {
+            _started = true;
+
+            foreach (var screen in Screens)
+                foreach (var obj in screen.Objects)
+                    obj.CaptureStart();
+
+            if (SpawnScreen == null)
+                SetSpawn(ActiveScreen, Game1.Get.Player.Position);
+
+            EnterScreen(ActiveScreen);
+        }
+
         public void Update(GameTime gameTime)
         {
+            if (!_started)
+                Start();
+
             foreach (var e in GlobalEntities)
                 e.Update(gameTime, this);
 
-            foreach (var obj in ActiveScreen.Objects)
+            // Kopie der Liste, damit Objekte beim Update andere Objekte hinzufügen oder entfernen dürfen
+            var running = new List<GameObject>(RunningObjects());
+
+            foreach (var obj in running)
+            {
+                obj.CaptureStart();
                 obj.Update(gameTime, this);
+            }
 
             // Objekte entfernen, die sich selbst dafür markiert haben (z. B. verbrauchte Schüsse)
-            ActiveScreen.Objects.RemoveAll(o => o.MarkedForRemoval);
+            foreach (var screen in Screens)
+                screen.Objects.RemoveAll(o => o.MarkedForRemoval);
 
-            TryScreenTransition(Game1.Get.Player);
-            UpdateCamera(Game1.Get.Player);
+            Player player = Game1.Get.Player;
+
+            if (!player.IsDead)
+                CheckHazards(player, running);
+
+            TryScreenTransition(player);
+            UpdateCamera(player);
+        }
+
+        private void CheckHazards(Player player, List<GameObject> running)
+        {
+            Rectangle hurtbox = player.Hurtbox;
+
+            foreach (var obj in running)
+            {
+                if (obj is Hazard hazard && !hazard.IsDestroyed && !hazard.MarkedForRemoval
+                    && hazard.Hits(hurtbox))
+                {
+                    player.Die();
+                    return;
+                }
+            }
         }
 
         public void Draw(SpriteBatch spriteBatch, Texture2D tileTexture)
         {
-            // Nur der aktive Screen wird gezeichnet. Die Kamera bleibt in seinem Bereich,
+            // Nur der aktive Screen wird als Tilemap gezeichnet. Die Kamera bleibt in seinem Bereich,
             // dadurch ist nie ein Teil eines Nachbar-Screens zu sehen.
             ActiveScreen.Tilemap.Draw(spriteBatch, ActiveScreen.WorldPosition, tileTexture);
 
@@ -76,7 +220,7 @@ namespace Teroll.Worlds
             foreach (var e in GlobalEntities)
                 e.Draw(spriteBatch);
 
-            foreach (var obj in ActiveScreen.Objects)
+            foreach (var obj in RunningObjects())
                 obj.Draw(spriteBatch);
         }
 
@@ -110,38 +254,42 @@ namespace Teroll.Worlds
         // ---------------------------------------------------------
         public void TryScreenTransition(Player player)
         {
+            if (player.IsDead)
+                return;
+
             // --- Horizontal ---
             Rectangle bounds = ActiveScreen.WorldBounds;
             Point center = player.Collider.Center;
             int probeY = Math.Clamp(center.Y, bounds.Top, bounds.Bottom - 1);
 
+            // Kein Screen auf der anderen Seite: Der Spieler ist aus der Welt gefallen (Sicherheitsnetz)
             if (center.X >= bounds.Right)
             {
-                // Rechts raus
                 if (!SwitchToScreenAt(new Point(bounds.Right, probeY)))
-                    player.Position.X = bounds.Right - player.Collider.Width;
+                    player.Die();
             }
             else if (center.X < bounds.Left)
             {
-                // Links raus
                 if (!SwitchToScreenAt(new Point(bounds.Left - 1, probeY)))
-                    player.Position.X = bounds.Left;
+                    player.Die();
             }
 
-            // --- Vertikal (Bereich und Mitte neu bestimmen, falls oben gewechselt wurde) ---
+            if (player.IsDead)
+                return;
+
+            // --- Vertikal (Bereich und Mitte neu bestimmen, falls gewechselt wurde) ---
             bounds = ActiveScreen.WorldBounds;
             center = player.Collider.Center;
             int probeX = Math.Clamp(center.X, bounds.Left, bounds.Right - 1);
 
             if (center.Y >= bounds.Bottom)
             {
-                // Unten raus
                 if (!SwitchToScreenAt(new Point(probeX, bounds.Bottom)))
-                    player.Position.Y = bounds.Bottom - player.Collider.Height;
+                    player.Die();
             }
             else if (center.Y < bounds.Top)
             {
-                // Oben raus
+                // Oben ohne Screen: Der Sprung endet an der Kante, kein Tod
                 if (!SwitchToScreenAt(new Point(probeX, bounds.Top - 1)))
                     player.Position.Y = bounds.Top;
             }
@@ -158,6 +306,7 @@ namespace Teroll.Worlds
                     ActiveScreen.Objects.RemoveAll(o => o is Projectile || o.MarkedForRemoval);
 
                     ActiveScreen = screen;
+                    EnterScreen(screen);
                     return true;
                 }
             }

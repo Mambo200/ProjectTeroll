@@ -38,6 +38,12 @@ namespace Teroll.Objects
             };
         }
 
+        public override void Reset()
+        {
+            base.Reset();
+            PreviousPosition = Position;
+        }
+
         public override void Update(GameTime gameTime, Level level)
         {
             PreviousPosition = Position;
@@ -47,7 +53,7 @@ namespace Teroll.Objects
 
         public override void Draw(SpriteBatch spriteBatch)
         {
-            spriteBatch.Draw(Helper.TextureLibrary.Platform, Position, null, Color.White, 0f, Vector2.Zero, new Vector2(1, .5f), SpriteEffects.None, 0);
+            spriteBatch.Draw(Helper.TextureLibrary.Platform, Position, Color.White);
         }
     }
 }

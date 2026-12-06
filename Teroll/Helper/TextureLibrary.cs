@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework.Graphics;
+﻿using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using System;
 using System.Collections.Generic;
 using System.Reflection.Metadata;
@@ -10,9 +11,15 @@ namespace Teroll.Helper
     {
         public static Texture2D Platform { get; set; }
 
-        static TextureLibrary() 
-        { 
+        /// <summary>1x1 weiße Textur zum Zeichnen von Linien und gefüllten Flächen.</summary>
+        public static Texture2D Pixel { get; private set; }
+
+        static TextureLibrary()
+        {
             Platform = Game1.Get.Content.Load<Texture2D>("Tiles\\slice03_03");
+
+            Pixel = new Texture2D(Game1.Get.GraphicsDevice, 1, 1);
+            Pixel.SetData(new[] { Color.White });
         }
     }
 }

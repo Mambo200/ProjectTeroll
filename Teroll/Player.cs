@@ -21,8 +21,23 @@ namespace Teroll
                 32
             );
 
+        /// <summary>Hurtbox des Spielers (14x30): 1 Pixel pro Seite kleiner als der Collider.</summary>
+        public Rectangle Hurtbox
+        {
+            get
+            {
+                Rectangle c = Collider;
+                return new Rectangle(c.X + 1, c.Y + 1, c.Width - 2, c.Height - 2);
+            }
+        }
+
         private Texture2D _texture;
         private Vector2 _velocity;
+
+        // Tod und Respawn
+        public float respawnDelay = 0.2f;       // Sekunden zwischen Tod und Respawn
+        private float _respawnTimer = 0f;
+        public bool IsDead { get; private set; }
 
         private bool _jumpPressedLastFrame = false;
 
@@ -60,6 +75,15 @@ namespace Teroll
         // ---------------------------------------------------------
         public override void Update(GameTime gameTime, Level level)
         {
+            if (IsDead)
+            {
+                _respawnTimer -= (float)gameTime.ElapsedGameTime.TotalSeconds;
+                if (_respawnTimer <= 0f)
+                    level.Respawn(this);
+
+                return;
+            }
+
             _previousPosition = Position;
 
             Tilemap map = level.ActiveScreen.Tilemap;
@@ -240,7 +264,7 @@ namespace Teroll
             if (_velocity.X == 0)
                 return;
 
-            foreach (var obj in level.ActiveScreen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (!Collider.Intersects(obj.Collider))
                     continue;
@@ -262,7 +286,7 @@ namespace Teroll
         {
             bool collided = false;
 
-            foreach (var obj in level.ActiveScreen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (!Collider.Intersects(obj.Collider))
                     continue;
@@ -288,7 +312,7 @@ namespace Teroll
             Rectangle probe = Collider;
             probe.Y += snapDistance;
 
-            foreach (var obj in level.ActiveScreen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (!probe.Intersects(obj.Collider) || !CanHitTop(obj))
                     continue;
@@ -307,7 +331,7 @@ namespace Teroll
 
         private GameObject GetCollidingObject(Level level)
         {
-            foreach (var obj in level.ActiveScreen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (Collider.Intersects(obj.Collider))
                     return obj;
@@ -317,7 +341,7 @@ namespace Teroll
         }
         private GameObject GetCollidingObject(Level level, Rectangle rect)
         {
-            foreach (var obj in level.ActiveScreen.Objects)
+            foreach (var obj in level.RunningObjects())
             {
                 if (rect.Intersects(obj.Collider))
                     return obj;
@@ -351,6 +375,35 @@ namespace Teroll
             _shootCooldown = shootInterval;
         }
 
+        // ---------------------------------------------------------
+        //  TOD UND RESPAWN
+        // ---------------------------------------------------------
+        public void Die()
+        {
+            if (IsDead)
+                return;
+
+            IsDead = true;
+            _respawnTimer = respawnDelay;
+            _velocity = Vector2.Zero;
+        }
+
+        /// <summary>Wird vom Level aufgerufen, nachdem der Raum zurückgesetzt wurde.</summary>
+        public void Respawn(Vector2 position)
+        {
+            Position = position;
+            _previousPosition = position;
+            _velocity = Vector2.Zero;
+
+            IsDead = false;
+            _isOnGround = false;
+            _isOnPlatform = false;
+            _jumpsLeft = 0;
+            _facing = 1;
+            _shootCooldown = 0f;
+            _shots.Clear();
+        }
+
         public void HitGround()
         {
             _isOnGround = true;
@@ -360,6 +413,9 @@ namespace Teroll
 
         public override void Draw(SpriteBatch spriteBatch)
         {
+            if (IsDead)
+                return;
+
             spriteBatch.Draw(_texture, Position, null, Color.White, 0f, Vector2.Zero, new Vector2(.5f, 1),
                 _facing < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0);
         }
