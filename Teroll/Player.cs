@@ -34,10 +34,11 @@ namespace Teroll
         private Texture2D _texture;
         private Vector2 _velocity;
 
-        // Tod und Respawn
-        public float respawnDelay = 0.2f;       // Sekunden zwischen Tod und Respawn
-        private float _respawnTimer = 0f;
+        // Tod und Neustart
+        public Keys ReloadKey = Keys.R;         // lädt den letzten Checkpoint (lebendig oder tot)
+        private bool _reloadPressedLastFrame = false;
         public bool IsDead { get; private set; }
+        public int Deaths { get; private set; } // Todeszähler (später Teil des Spielstands)
 
         private bool _jumpPressedLastFrame = false;
 
@@ -75,14 +76,24 @@ namespace Teroll
         // ---------------------------------------------------------
         public override void Update(GameTime gameTime, Level level)
         {
-            if (IsDead)
-            {
-                _respawnTimer -= (float)gameTime.ElapsedGameTime.TotalSeconds;
-                if (_respawnTimer <= 0f)
-                    level.Respawn(this);
+            // R lädt den letzten Checkpoint neu, egal ob der Spieler lebt oder tot ist.
+            bool reloadPressed = Keyboard.GetState().IsKeyDown(ReloadKey);
+            bool reload = reloadPressed && !_reloadPressedLastFrame;
+            _reloadPressedLastFrame = reloadPressed;
 
+            if (reload)
+            {
+                // Ein Tod wurde schon beim Sterben gezählt, ein freiwilliger Neustart zählt jetzt.
+                if (!IsDead)
+                    Deaths++;
+
+                level.Respawn(this);
                 return;
             }
+
+            // Tot: keine Eingabe, keine Bewegung. Es geht nur mit R weiter.
+            if (IsDead)
+                return;
 
             _previousPosition = Position;
 
@@ -384,7 +395,7 @@ namespace Teroll
                 return;
 
             IsDead = true;
-            _respawnTimer = respawnDelay;
+            Deaths++;
             _velocity = Vector2.Zero;
         }
 
@@ -402,6 +413,11 @@ namespace Teroll
             _facing = 1;
             _shootCooldown = 0f;
             _shots.Clear();
+
+            // Gehaltene Tasten lösen nach dem Neustart keinen Sprung oder Schuss aus
+            var k = Keyboard.GetState();
+            _jumpPressedLastFrame = k.IsKeyDown(Keys.Space);
+            _shootPressedLastFrame = k.IsKeyDown(ShootKey);
         }
 
         public void HitGround()

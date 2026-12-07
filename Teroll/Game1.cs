@@ -318,6 +318,31 @@ namespace Teroll
         double maxFPS = double.MinValue;
         double minFPS = double.MaxValue;
 #endif
+        private void DrawCentered(string text, float y, float scale, Color color)
+        {
+            Vector2 size = _debugFont.MeasureString(text) * scale;
+            Vector2 pos = new Vector2((Level.ViewportWidthPx - size.X) / 2f, y);
+
+            _spriteBatch.DrawString(_debugFont, text, pos, color, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        }
+
+        // Game-Over-Anzeige in Bildschirmkoordinaten (ohne Kamera). Die Schrift enthält nur ASCII-Zeichen.
+        private void DrawGameOver()
+        {
+            _spriteBatch.Begin();
+
+            _spriteBatch.Draw(
+                Helper.TextureLibrary.Pixel,
+                new Rectangle(0, 0, Level.ViewportWidthPx, Level.ViewportHeightPx),
+                Color.Black * 0.6f);
+
+            DrawCentered("GAME OVER", 200, 4f, Color.Red);
+            DrawCentered("Deaths: " + Player.Deaths, 290, 2f, Color.White);
+            DrawCentered("Press R to restart", 350, 1.5f, Color.White);
+
+            _spriteBatch.End();
+        }
+
         protected override void Draw(GameTime gameTime)
         {
             GraphicsDevice.Clear(Color.CornflowerBlue);
@@ -352,6 +377,9 @@ namespace Teroll
 
 
             _spriteBatch.End();
+
+            if (Player.IsDead)
+                DrawGameOver();
 
             base.Draw(gameTime);
         }
