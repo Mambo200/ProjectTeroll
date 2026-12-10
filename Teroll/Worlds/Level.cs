@@ -27,6 +27,15 @@ namespace Teroll.Worlds
         public Screen SpawnScreen { get; private set; }
         public Vector2 SpawnPosition { get; private set; }
 
+        /// <summary>Der zuletzt berührte echte Checkpoint (null, solange noch keiner erreicht wurde).</summary>
+        public Checkpoint? CurrentCheckpoint { get; private set; }
+
+        /// <summary>Wird ausgelöst, wenn ein Checkpoint berührt wurde. Später der Ort für das Speichern.</summary>
+        public event Action<Checkpoint>? CheckpointReached;
+
+        /// <summary>Aktuelle Schwierigkeitsstufe. Objekte, die darin nicht vorkommen, sind inaktiv.</summary>
+        public Difficulty CurrentDifficulty { get; set; } = Difficulty.Normal;
+
         private bool _started = false;
 
         /// <summary>
@@ -62,6 +71,28 @@ namespace Teroll.Worlds
             SpawnPosition = worldPosition;
         }
 
+        /// <summary>Wird von einem Checkpoint aufgerufen, wenn der Spieler ihn berührt.</summary>
+        public void ReachCheckpoint(Checkpoint checkpoint, Player player)
+        {
+            // Screen, in dem der Checkpoint liegt
+            Screen screen = ActiveScreen;
+            Point center = checkpoint.Area.Center;
+
+            foreach (var s in Screens)
+            {
+                if (s.WorldBounds.Contains(center))
+                {
+                    screen = s;
+                    break;
+                }
+            }
+
+            SetSpawn(screen, checkpoint.GetRespawnPosition(player));
+            CurrentCheckpoint = checkpoint;
+
+            CheckpointReached?.Invoke(checkpoint);
+        }
+
         // ---------------------------------------------------------
         //  AKTIVE OBJEKTE (siehe ActivationMode)
         // ---------------------------------------------------------
@@ -79,6 +110,10 @@ namespace Teroll.Worlds
                 foreach (var obj in screen.Objects)
                 {
                     if (obj.IsDestroyed || obj.MarkedForRemoval)
+                        continue;
+
+                    // Existiert das Objekt in der aktuellen Schwierigkeitsstufe?
+                    if ((obj.Difficulties & CurrentDifficulty) == 0)
                         continue;
 
                     bool running;
@@ -178,6 +213,7 @@ namespace Teroll.Worlds
             {
                 obj.CaptureStart();
                 obj.Update(gameTime, this);
+                obj.UpdateComponents(gameTime, this);
             }
 
             // Objekte entfernen, die sich selbst dafür markiert haben (z. B. verbrauchte Schüsse)
@@ -221,7 +257,10 @@ namespace Teroll.Worlds
                 e.Draw(spriteBatch);
 
             foreach (var obj in RunningObjects())
+            {
                 obj.Draw(spriteBatch);
+                obj.DrawComponents(spriteBatch);
+            }
         }
 
         // ---------------------------------------------------------

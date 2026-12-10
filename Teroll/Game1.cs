@@ -288,7 +288,23 @@ namespace Teroll
             // Test: 4 Spikes (je 16x16 Pixel) auf dem Boden von Screen 00
             testLevel.ActiveScreen.Objects.AddRange(
                 Spike.CreateRow(new Vector2(500, 500), 4, SpikeDirection.Up, 64, 64));
+
+            // Test: ein echter Checkpoint (nicht in TAS) und ein falscher, der den Spieler tötet
+            testLevel.ActiveScreen.Objects.Add(
+                new Checkpoint(new Vector2(800, 544), Difficulty.Easy | Difficulty.Normal));
+            testLevel.ActiveScreen.Objects.Add(
+                new FakeCheckpoint(new Vector2(900, 544), (player, level) => player.Die()));
             //testLevel.ActiveScreen.Tilemap.Tiles[10,5] =  new SolidTile(300,300);
+
+            // Beispiel: Trigger an einem Objekt (benötigt using Teroll.Objects.Collider;)
+            // var platform = new MovingPlatform(new Vector2(200, 500));
+            // platform.AddComponent(new TriggerComponent(32, 16)
+            // {
+            //     Offset = new Vector2(0, -16),   // direkt über der Plattform
+            //     ShowArea = true,
+            //     Entered = (player, level) => { /* Spieler steht auf der Plattform */ }
+            // });
+            // Mit FollowsOwner = false bleibt der Bereich an einer festen Stelle in der Welt.
 
         }
 
