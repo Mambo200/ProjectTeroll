@@ -34,6 +34,12 @@ namespace Teroll.Objects
         /// </summary>
         public virtual void OnHitByProjectile(Projectile projectile) { }
 
+        /// <summary>
+        /// Zeichen-Ebene relativ zu den Tiles: BehindTiles = die Tiles verdecken das Objekt,
+        /// InFrontOfTiles (Standard) = das Objekt liegt über den Tiles. Lässt sich zur Laufzeit ändern.
+        /// </summary>
+        public DrawLayer Layer = DrawLayer.InFrontOfTiles;
+
         /// <summary>Wann das Objekt aktiv ist (siehe ActivationMode). Standard: nur solange sein Screen aktiv ist.</summary>
         public ActivationMode Activation = ActivationMode.WhileScreenActive;
 

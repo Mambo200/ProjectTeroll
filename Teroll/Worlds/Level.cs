@@ -246,6 +246,18 @@ namespace Teroll.Worlds
 
         public void Draw(SpriteBatch spriteBatch, Texture2D tileTexture)
         {
+            // Reihenfolge: Objekte hinter den Tiles, dann die Tiles, dann alles andere (spätere Aufrufe
+            // liegen im SpriteBatch oben). Die Objektliste wird einmal geholt, damit beide Durchläufe
+            // dieselben Objekte sehen.
+            var running = new List<GameObject>(RunningObjects());
+
+            foreach (var obj in running)
+            {
+                if (obj.Layer != DrawLayer.BehindTiles) continue;
+                obj.Draw(spriteBatch);
+                obj.DrawComponents(spriteBatch);
+            }
+
             // Nur der aktive Screen wird als Tilemap gezeichnet. Die Kamera bleibt in seinem Bereich,
             // dadurch ist nie ein Teil eines Nachbar-Screens zu sehen.
             ActiveScreen.Tilemap.Draw(spriteBatch, ActiveScreen.WorldPosition, tileTexture);
@@ -256,8 +268,9 @@ namespace Teroll.Worlds
             foreach (var e in GlobalEntities)
                 e.Draw(spriteBatch);
 
-            foreach (var obj in RunningObjects())
+            foreach (var obj in running)
             {
+                if (obj.Layer != DrawLayer.InFrontOfTiles) continue;
                 obj.Draw(spriteBatch);
                 obj.DrawComponents(spriteBatch);
             }

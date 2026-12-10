@@ -2,6 +2,7 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
+using System.Collections.Generic;
 using Teroll.Objects;
 using Teroll.Tiles;
 using Teroll.Worlds;
@@ -20,6 +21,7 @@ namespace Teroll
         private Texture2D _playerTexture;
 
         private Texture2D _testTile;
+        private Texture2D _spikeTexture;
         public Level testLevel;
 
 
@@ -46,6 +48,8 @@ namespace Teroll
             {
                 TargetElapsedTime = TimeSpan.FromSeconds(1d / mInfo.Value.refreshRate);
             }
+
+            
 
             // Celeste
             //_graphics.PreferredBackBufferWidth = 1280;
@@ -286,8 +290,11 @@ namespace Teroll
             testLevel.ActiveScreen.Objects.Add(block);
 
             // Test: 4 Spikes (je 16x16 Pixel) auf dem Boden von Screen 00
-            testLevel.ActiveScreen.Objects.AddRange(
-                Spike.CreateRow(new Vector2(500, 500), 4, SpikeDirection.Up, 64, 64));
+            List<Spike> spikes = Spike.CreateRow(new Vector2(400, 570), 10, SpikeDirection.Up, 64, 64, new Vector2(.5f, .5f));
+            foreach (var spike in spikes)
+                spike.Layer = DrawLayer.BehindTiles;
+            testLevel.ActiveScreen.Objects.AddRange(spikes);
+                
 
             // Test: ein echter Checkpoint (nicht in TAS) und ein falscher, der den Spieler tötet
             testLevel.ActiveScreen.Objects.Add(

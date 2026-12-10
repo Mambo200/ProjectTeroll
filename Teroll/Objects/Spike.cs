@@ -22,33 +22,58 @@ namespace Teroll.Objects
     {
         public SpikeDirection Direction { get; }
 
-        /// <summary>Länge der Grundseite in Pixeln.</summary>
+        /// <summary>Länge der Grundseite in Pixeln bei Scale 1.</summary>
         public int BaseLength { get; }
 
-        /// <summary>Abstand von der Grundseite bis zur Spitze in Pixeln.</summary>
+        /// <summary>Abstand von der Grundseite bis zur Spitze in Pixeln bei Scale 1.</summary>
         public int Length { get; }
+
+        /// <summary>
+        /// Skalierung des Spikes (1 = Originalgröße, 0.5 = halb so groß). X streckt in der Welt waagerecht,
+        /// Y senkrecht, unabhängig von der Richtung des Spikes. Sprite und Hurtbox ändern sich gemeinsam.
+        /// Die obere linke Ecke (Position) bleibt dabei stehen. Lässt sich auch zur Laufzeit ändern.
+        /// </summary>
+        public Vector2 Scale { get; set; } = Vector2.One;
+
+        /// <summary>Rechnet eine Pixelgröße mit der Skalierung um (gerundet, mindestens 1 Pixel).</summary>
+        public static int Scaled(int value, float scale)
+        {
+            return Math.Max(1, (int)Math.Round(value * scale, MidpointRounding.AwayFromZero));
+        }
+
+        /// <summary>Breite des umschließenden Rechtecks (waagerecht, mit Scale.X).</summary>
+        private int ScaledWidth => Scaled(IsVertical ? BaseLength : Length, Scale.X);
+
+        /// <summary>Höhe des umschließenden Rechtecks (senkrecht, mit Scale.Y).</summary>
+        private int ScaledHeight => Scaled(IsVertical ? Length : BaseLength, Scale.Y);
 
         public Color Color = Color.Red;
 
         private bool IsVertical => Direction == SpikeDirection.Up || Direction == SpikeDirection.Down;
 
-        /// <summary>Umschließendes Rechteck des Spikes (Weltkoordinaten).</summary>
+        /// <summary>
+        /// Das Rechteck, das den Spike genau umschließt (Weltkoordinaten, mit Skalierung). Die obere linke Ecke ist
+        /// Position. Bei Up und Down ist die Breite die Grundseite, bei Left und Right sind Breite und Höhe vertauscht.
+        /// Aus diesem Rechteck entstehen das Dreieck der Hurtbox und die Zeichnung des Sprites.
+        /// </summary>
         public Rectangle Bounds =>
             new Rectangle(
                 (int)Position.X,
                 (int)Position.Y,
-                IsVertical ? BaseLength : Length,
-                IsVertical ? Length : BaseLength);
+                ScaledWidth,
+                ScaledHeight);
 
         public override Rectangle Hurtbox => Bounds;
 
-        public Spike(Vector2 position, SpikeDirection direction = SpikeDirection.Up, int baseLength = 16, int length = 16)
+        public Spike(Vector2 position, SpikeDirection direction = SpikeDirection.Up, int baseLength = 16, int length = 15,
+                     Vector2? scale = null)
         {
             Position = position;
             Direction = direction;
             BaseLength = baseLength;
             Length = length;
-
+            Scale = scale ?? Vector2.One;
+            
             // Spikes sind nicht fest und Schüsse fliegen durch sie hindurch.
             CollisionSides = CollisionSide.None;
             CollidesWithProjectiles = false;
@@ -56,18 +81,24 @@ namespace Teroll.Objects
 
         /// <summary>Erzeugt mehrere gleiche Spikes direkt nebeneinander (bzw. untereinander bei Left/Right).</summary>
         public static List<Spike> CreateRow(Vector2 start, int count, SpikeDirection direction = SpikeDirection.Up,
-                                            int baseLength = 16, int length = 16)
+                                            int baseLength = 16, int length = 15, Vector2? scale = null)
         {
             var list = new List<Spike>();
             bool horizontal = direction == SpikeDirection.Up || direction == SpikeDirection.Down;
 
+            Vector2 sc = scale ?? Vector2.One;
+
+            // Abstand = skalierte Grundseite, damit die Spikes weiterhin lückenlos nebeneinander stehen
+            // (waagerecht mit Scale.X, bei Left/Right untereinander mit Scale.Y)
+            int spacing = Scaled(baseLength, horizontal ? sc.X : sc.Y);
+
             for (int i = 0; i < count; i++)
             {
                 Vector2 pos = horizontal
-                    ? new Vector2(start.X + i * baseLength, start.Y)
-                    : new Vector2(start.X, start.Y + i * baseLength);
+                    ? new Vector2(start.X + i * spacing, start.Y)
+                    : new Vector2(start.X, start.Y + i * spacing);
 
-                list.Add(new Spike(pos, direction, baseLength, length));
+                list.Add(new Spike(pos, direction, baseLength, length, sc));
             }
 
             return list;
@@ -102,7 +133,65 @@ namespace Teroll.Objects
 
         public override void Draw(SpriteBatch spriteBatch)
         {
-            // Platzhalter-Grafik: Dreieck aus 1-Pixel-Linien. Wird später durch eine Textur ersetzt.
+            Texture2D? sprite = Helper.TextureLibrary.Spike;
+
+            if (sprite != null)
+                DrawSprite(spriteBatch, sprite);
+            else
+                DrawPlaceholder(spriteBatch);
+        }
+
+        /// <summary>
+        /// Zeichnet das Sprite (Spitze oben) passend zur Richtung. Das Sprite wird auf die Maße
+        /// BaseLength x Length gebracht. Bei 16x15 passiert das ohne Skalierung.
+        /// </summary>
+        private void DrawSprite(SpriteBatch spriteBatch, Texture2D sprite)
+        {
+            Rectangle b = Bounds;
+
+            switch (Direction)
+            {
+                case SpikeDirection.Up:
+                    spriteBatch.Draw(sprite, b, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.1f);
+                    break;
+
+                case SpikeDirection.Down:
+                    spriteBatch.Draw(sprite, b, null, Color.White, 0f, Vector2.Zero, SpriteEffects.FlipVertically, 0f);
+                    break;
+
+                case SpikeDirection.Right:
+                    // 90 Grad im Uhrzeigersinn: Die Spitze zeigt nach rechts.
+                    spriteBatch.Draw(
+                        sprite,
+                        new Vector2(b.X + b.Width, b.Y),
+                        null,
+                        Color.White,
+                        MathHelper.PiOver2,
+                        Vector2.Zero,
+                        new Vector2(b.Height / (float)sprite.Width, b.Width / (float)sprite.Height),
+                        SpriteEffects.None,
+                        0f);
+                    break;
+
+                default: // Left
+                    // 90 Grad gegen den Uhrzeigersinn: Die Spitze zeigt nach links.
+                    spriteBatch.Draw(
+                        sprite,
+                        new Vector2(b.X, b.Y + b.Height),
+                        null,
+                        Color.White,
+                        -MathHelper.PiOver2,
+                        Vector2.Zero,
+                        new Vector2(b.Height / (float)sprite.Width, b.Width / (float)sprite.Height),
+                        SpriteEffects.None,
+                        0f);
+                    break;
+            }
+        }
+
+        // Platzhalter-Grafik, falls kein Sprite im Content-Projekt liegt: Dreieck aus 1-Pixel-Linien.
+        private void DrawPlaceholder(SpriteBatch spriteBatch)
+        {
             Rectangle b = Bounds;
             Texture2D pixel = Helper.TextureLibrary.Pixel;
 
