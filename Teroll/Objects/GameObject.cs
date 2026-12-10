@@ -50,8 +50,54 @@ namespace Teroll.Objects
         /// </summary>
         public bool IsDestroyed = false;
 
+        /// <summary>
+        /// In welchen Schwierigkeitsstufen das Objekt existiert. Ist die aktuelle Stufe nicht dabei,
+        /// ist das Objekt nicht aktiv (kein Update, kein Zeichnen, keine Kollision). Standard: alle.
+        /// </summary>
+        public Difficulty Difficulties = Difficulty.All;
+
         private Vector2 _startPosition;
         private bool _startCaptured = false;
+
+        // ---------------------------------------------------------
+        //  KOMPONENTEN (z. B. TriggerComponent)
+        // ---------------------------------------------------------
+        public List<Component> Components { get; } = new List<Component>();
+
+        /// <summary>Hängt eine Komponente an dieses Objekt. Das Level aktualisiert und zeichnet sie automatisch.</summary>
+        public T AddComponent<T>(T component) where T : Component
+        {
+            component.Owner = this;
+            Components.Add(component);
+
+            if (_startCaptured)
+                component.CaptureStart();
+
+            return component;
+        }
+
+        public T? GetComponent<T>() where T : Component
+        {
+            foreach (var c in Components)
+            {
+                if (c is T match)
+                    return match;
+            }
+
+            return null;
+        }
+
+        public void UpdateComponents(GameTime gameTime, Level level)
+        {
+            for (int i = 0; i < Components.Count; i++)
+                Components[i].Update(gameTime, level);
+        }
+
+        public void DrawComponents(SpriteBatch spriteBatch)
+        {
+            for (int i = 0; i < Components.Count; i++)
+                Components[i].Draw(spriteBatch);
+        }
 
         /// <summary>Merkt sich die aktuelle Position als Ausgangsposition (nur beim ersten Aufruf).</summary>
         public void CaptureStart()
@@ -61,6 +107,9 @@ namespace Teroll.Objects
 
             _startPosition = Position;
             _startCaptured = true;
+
+            foreach (var c in Components)
+                c.CaptureStart();
         }
 
         /// <summary>
@@ -73,6 +122,9 @@ namespace Teroll.Objects
             Position = _startPosition;
             IsDestroyed = false;
             Triggered = false;
+
+            foreach (var c in Components)
+                c.Reset();
         }
 
         public virtual void Update(GameTime gameTime, Level level) { }
