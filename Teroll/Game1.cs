@@ -2,9 +2,9 @@
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using System;
-using System.Collections.Generic;
 using Teroll.Objects;
 using Teroll.Tiles;
+using Teroll.Ui;
 using Teroll.Worlds;
 
 namespace Teroll
@@ -21,13 +21,14 @@ namespace Teroll
         private Texture2D _playerTexture;
 
         private Texture2D _testTile;
-        private Texture2D _spikeTexture;
         public Level testLevel;
 
 
 
 #if DEBUG
         private SpriteFont _debugFont;
+        private readonly Helper.GameTimer _gameTimer = new Helper.GameTimer();
+        private Hud _hud;
 #endif
         private Tilemap _map;
         public Game1()
@@ -48,8 +49,6 @@ namespace Teroll
             {
                 TargetElapsedTime = TimeSpan.FromSeconds(1d / mInfo.Value.refreshRate);
             }
-
-            
 
             // Celeste
             //_graphics.PreferredBackBufferWidth = 1280;
@@ -280,6 +279,8 @@ namespace Teroll
 
 #if DEBUG
             _debugFont = Content.Load<SpriteFont>("Derbug\\DebugFont");
+            _hud = new Hud(Content.Load<SpriteFont>("UI\\HudFont"));
+            // _hud.ShowTimerWhilePlaying = true;   // Timer und Todeszähler auch während des Spielens anzeigen
             Derbug.Init(_spriteBatch, _debugFont);
 #endif
 
@@ -289,12 +290,12 @@ namespace Teroll
             block.CollisionSides = CollisionSide.All;
             testLevel.ActiveScreen.Objects.Add(block);
 
-            // Test: 4 Spikes (je 16x16 Pixel) auf dem Boden von Screen 00
-            List<Spike> spikes = Spike.CreateRow(new Vector2(400, 570), 10, SpikeDirection.Up, 64, 64, new Vector2(.5f, .5f));
-            foreach (var spike in spikes)
-                spike.Layer = DrawLayer.BehindTiles;
-            testLevel.ActiveScreen.Objects.AddRange(spikes);
-                
+            // Test: 4 Spikes nebeneinander auf dem Boden von Screen 00 (Boden-Oberkante bei y = 576).
+            // spikeScale verkleinert oder vergrößert Sprite und Hurtbox (X = Breite, Y = Höhe).
+            // Die Spikes stehen auf dem Boden, wenn y = Boden - skalierte Höhe ist.
+            Vector2 spikeScale = new Vector2(0.5f, 0.5f);
+            testLevel.ActiveScreen.Objects.AddRange(
+                Spike.CreateRow(new Vector2(500, 576 - Spike.Scaled(15, spikeScale.Y)), 4, SpikeDirection.Up, 16, 15, spikeScale));
 
             // Test: ein echter Checkpoint (nicht in TAS) und ein falscher, der den Spieler tötet
             testLevel.ActiveScreen.Objects.Add(
@@ -330,6 +331,7 @@ namespace Teroll
 #endif
             // TODO: Add your update logic here
             //Player.Update(gameTime, _map);
+            _gameTimer.Update(gameTime);
             Player.Update(gameTime, testLevel);
             testLevel.Update(gameTime);
 
@@ -360,8 +362,7 @@ namespace Teroll
                 Color.Black * 0.6f);
 
             DrawCentered("GAME OVER", 200, 4f, Color.Red);
-            DrawCentered("Deaths: " + Player.Deaths, 290, 2f, Color.White);
-            DrawCentered("Press R to restart", 350, 1.5f, Color.White);
+            DrawCentered("Press R to restart", 290, 1.5f, Color.White);
 
             _spriteBatch.End();
         }
@@ -403,6 +404,9 @@ namespace Teroll
 
             if (Player.IsDead)
                 DrawGameOver();
+
+            // Timer und Todeszähler oben rechts, über allem anderen
+            _hud.Draw(_spriteBatch, _gameTimer.Elapsed, Player.Deaths, Player.IsDead);
 
             base.Draw(gameTime);
         }
