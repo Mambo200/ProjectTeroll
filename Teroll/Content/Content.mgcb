@@ -68,3 +68,13 @@
 /processorParam:TextureFormat=Color
 /build:Tiles/slice03_03.png
 
+#begin UI/DejaVuSans.ttf
+/copy:UI/DejaVuSans.ttf
+
+#begin UI/HudFont.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Color
+/build:UI/HudFont.spritefont
+
